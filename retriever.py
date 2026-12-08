@@ -19,7 +19,7 @@ class HybridRetriever:
 
         # 2. 语义向量检索（内存自适应架构：API Dense 优先 + 稀疏矩阵 512MB 兜底）
         self.embed_api_key = os.getenv("EMBEDDING_API_KEY")
-        self.embed_base_url = os.getenv("EMBEDDING_BASE_URL", "https://openai.com")
+        self.embed_base_url = os.getenv("EMBEDDING_BASE_URL", "https://api.openai.com/v1")
         self.embed_model = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 
         if self.embed_api_key:
