@@ -1,0 +1,41 @@
+{
+  "summary": {
+    "context_recall": 1.0,
+    "faithfulness": 1.0,
+    "answer_relevancy": 0.75
+  },
+  "details": [
+    {
+      "id": "QA-01-EN",
+      "context_recall": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "reason": "Answer matches ground truth exactly.",
+      "answer": "The scheme is available to Malaysian citizens aged 18 to 40, with a gross monthly household income not exceeding RM10,000. [POL-HL-001#C1]"
+    },
+    {
+      "id": "QA-02-BM",
+      "context_recall": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "reason": "Answer matches policy and directly addresses the question.",
+      "answer": "Pengecualian yuran tahunan kad kredit memerlukan pemegang kad utama melakukan sekurang‑kurangnya 12 transaksi runcit dalam tempoh 12 bulan atau menghabiskan lebih daripada RM15,000 setahun. [POL-CC-002#C2] [POL-CC-002#C1]"
+    },
+    {
+      "id": "QA-03-ZH-RBAC",
+      "context_recall": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "reason": "Answer matches ground truth and addresses the question.",
+      "answer": "抱歉，根据当前银行政策知识库，暂未找到相关规定，请咨询人工客服。"
+    },
+    {
+      "id": "QA-04-ZH-OOD",
+      "context_recall": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.0,
+      "reason": "Answer is not relevant to the question.",
+      "answer": "抱歉，根据当前银行政策知识库，暂未找到相关规定，请咨询人工客服。"
+    }
+  ]
+}

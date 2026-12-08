@@ -8,11 +8,15 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi>=0.165.2",
     "langfuse>=5.3.0",
     "openai>=3.65.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
+    "rank-bm25>=0.2.2",
+    "sentence-transformers>=6.3.0",
     "tiktoken>=0.14.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.scripts]
