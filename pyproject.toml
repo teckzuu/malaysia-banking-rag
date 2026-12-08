@@ -1,7 +1,7 @@
 [project]
 name = "malaysia-banking-rag"
 version = "0.1.0"
-description = "Add your description here"
+description = "Multilingual banking RAG assistant with PDPA anonymization, RBAC-filtered hybrid retrieval, and production evaluation."
 readme = "README.md"
 authors = [
     { name = "teckzu11", email = "juicetea1024@gmail.com" }
