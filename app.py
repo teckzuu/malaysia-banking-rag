@@ -14,8 +14,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Malaysia Multilingual Banking RAG Assistant",
-    description="Hybrid Search (BM25 + Dense Vector + RRF) + Cross-Encoder Rerank + PDPA Anonymization + RBAC",
-    version="1.0.0",
+    description="Hybrid Search (BM25 + Dense Vector + RRF) + PDPA Anonymization + RBAC",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -40,7 +40,7 @@ async def home_ui():
     <head><meta charset="utf-8"><title>Malaysia Banking RAG Demo</title></head>
     <body style="font-family: sans-serif; max-width: 720px; margin: 40px auto; padding: 20px;">
       <h2>🏦 Malaysia Multilingual Banking RAG Assistant</h2>
-      <p>Supports <b>EN / BM / 中文</b>, Hybrid Search (BM25 + Vector + RRF), Rerank, RBAC & PDPA Anonymization.</p>
+      <p>Supports <b>EN / BM / 中文</b>, Hybrid Search (BM25 + Vector + RRF), RBAC & PDPA Anonymization.</p>
       <label>Role: <select id="role"><option value="public">Public Customer</option><option value="vip_staff">VIP Relationship Manager</option></select></label><br><br>
       <textarea id="q" rows="3" style="width:100%;" placeholder="Ask about First Home Loan, Credit Card Annual Fee Waiver, or VIP TT limit..."></textarea><br><br>
       <button onclick="send()" style="padding: 10px 20px; cursor: pointer;">Ask RAG Assistant</button>

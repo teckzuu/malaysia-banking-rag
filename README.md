@@ -1,6 +1,6 @@
 # Malaysia Banking Multilingual RAG Assistant
 
-🚀 **Live Demo**: [https://onrender.com](https://onrender.com)  
+🚀 **Live Demo**: [https://malaysia-banking-rag.onrender.com/]
 *(Note: Hosted on Render Free Tier — initial cold start after inactivity may take ~30–60 seconds.)*
 
 An enterprise-grade **Retrieval-Augmented Generation (RAG)** service tailored for Malaysian financial compliance (**PDPA**) and multilingual customer support (**English, Bahasa Melayu, and Chinese**).
