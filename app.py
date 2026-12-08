@@ -25,7 +25,12 @@ class QueryRequest(BaseModel):
 
 @app.get("/health")
 async def health():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy",
+        "retrieval_mode": rag_engine.retriever.retrieval_mode if rag_engine else "initializing",
+        "chunks": len(rag_engine.retriever.chunks) if rag_engine else 0,
+    }
+
 
 @app.post("/api/ask")
 async def ask_rag(req: QueryRequest):

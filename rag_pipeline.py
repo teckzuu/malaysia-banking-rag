@@ -6,7 +6,7 @@ from langfuse import get_client, observe
 from openai import AsyncOpenAI
 
 from ingest import RAW_DOCUMENTS, chunk_documents
-from retriever import HybridRerankRetriever
+from retriever import HybridRetriever
 
 load_dotenv()
 
@@ -39,16 +39,15 @@ def anonymize_query(text: str) -> str:
 class BankingRAGAssistant:
     def __init__(self):
         chunks = chunk_documents(RAW_DOCUMENTS)
-        self.retriever = HybridRerankRetriever(chunks)
+        self.retriever = HybridRetriever(chunks)
 
-    @observe(name="hybrid-rerank-retrieval")
+    @observe(name="hybrid-retrieval")
     def _retrieve_step(self, safe_query: str, user_role: str):
         return self.retriever.search(safe_query, user_role=user_role, top_k=2)
 
-    # 【监控摄像头移到这里】：只接收已经打码后的 safe_query，绝不接触 raw_query！
     @observe(name="banking-rag-query")
     async def _run_safe_rag(self, safe_query: str, user_role: str) -> dict:
-        hits = self._retrieve_step(safe_query, user_role)
+        hits, degraded = self._retrieve_step(safe_query, user_role)
 
         context_blocks = [
             f"[{chunk.chunk_id}] (Title: {chunk.title}): {chunk.text}"
@@ -69,11 +68,12 @@ class BankingRAGAssistant:
 
         return {
             "safe_query": safe_query,
+            "retrieval_mode": self.retriever.retrieval_mode,
+            "degraded": degraded,
             "sources": [c.chunk_id for c, _ in hits],
             "answer": answer,
         }
 
-    # 对外入口：先本地完成 PDPA 脱敏，再进入带 @observe 监控的内部流程
     async def ask(self, raw_query: str, user_role: str = "public") -> dict:
         safe_query = anonymize_query(raw_query)
         return await self._run_safe_rag(safe_query, user_role)
@@ -94,10 +94,10 @@ async def main():
         print(f"👤 提问（角色={role}）：{q}")
         res = await rag.ask(q, user_role=role)
         print(f"🛡️ 脱敏后提问：{res['safe_query']}")
+        print(f"⚙️ 检索模式：{res['retrieval_mode']} | 降级：{res['degraded']}")
         print(f"📚 检索命中切片：{res['sources']}")
         print(f"🤖 溯源回答：\n{res['answer']}\n")
 
-    # 把缓冲区里的 Langfuse Trace 推送到云端控制台
     if os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"):
         get_client().flush()
         print("✅ 已将脱敏后的全链路 Trace 同步至 Langfuse Cloud！")

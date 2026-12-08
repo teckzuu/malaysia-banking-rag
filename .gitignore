@@ -13,3 +13,6 @@ wheels/
 .venv/
 chroma_db/
 __pycache__/
+
+embeddings_cache.npy
+
