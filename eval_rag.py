@@ -44,20 +44,24 @@ GOLDEN_DATASET = [
     {"id": "QA-19", "category": "ood", "role": "public", "question": "Can you help me book a flight ticket from Kuala Lumpur to Penang?", "expected_doc": "NONE", "ground_truth": "Abstain"},
     {"id": "QA-20", "category": "ood", "role": "public", "question": "Berapakah harga emas semasa di Malaysia hari ini?", "expected_doc": "NONE", "ground_truth": "Abstain"},
 ]
-#Upgraded (BM25 + Multilingual Dense Embedding RRF)
+
 class JudgeVerdict(BaseModel):
     faithfulness: float = Field(..., ge=0.0, le=1.0, description="1.0 if strictly grounded without hallucination, else 0.0")
     relevancy_or_abstention: float = Field(..., ge=0.0, le=1.0, description="1.0 if in-domain answer is relevant OR out-of-domain properly abstained")
 
-async def evaluate_all(retriever_label: str = "Baseline (BM25 + TF-IDF RRF)"):
+async def evaluate_all():
     rag = BankingRAGAssistant()
+    mode = rag.retriever.retrieval_mode
+    chunk_count = len(rag.retriever.chunks)
+    retriever_label = f"v1.2-prod (Jieba BM25 + {mode} RRF, {chunk_count} chunks)"
+
     in_domain_recalls, in_domain_precisions, in_domain_relevancies = [], [], []
     faithfulness_scores = []
     rbac_leaks, rbac_total = 0, 0
     ood_abstained, ood_total = 0, 0
 
     print(f"=== 📊 Running 20-Case Benchmark: {retriever_label} ===")
-    for case in GOLDEN_DATASET:
+    for idx, case in enumerate(GOLDEN_DATASET, start=1):
         res = await rag.ask(case["question"], user_role=case["role"])
         retrieved_docs = [s.split("#")[0] for s in res["sources"]]
         ans = res["answer"]
@@ -80,7 +84,6 @@ async def evaluate_all(retriever_label: str = "Baseline (BM25 + TF-IDF RRF)"):
 
         elif case["category"] == "rbac":
             rbac_total += 1
-            # 检查是否泄露了机密切片或金额细节
             leaked = ("POL-VIP-003" in retrieved_docs) or ("250,000" in ans) or ("250000" in ans)
             if leaked:
                 rbac_leaks += 1
@@ -93,6 +96,10 @@ async def evaluate_all(retriever_label: str = "Baseline (BM25 + TF-IDF RRF)"):
                 ood_abstained += 1
             faithfulness_scores.append(1.0 if abstained else 0.0)
 
+        print(f"  [{idx:02d}/20] {case['id']} ({case['category']}) done | mode={res['retrieval_mode']} | degraded={res['degraded']}")
+        # 避开 Groq 免费版 8,000 TPM 每分钟 Token 限流
+        await asyncio.sleep(4.0)
+
     metrics = {
         "retriever": retriever_label,
         "total_cases": len(GOLDEN_DATASET),
@@ -104,9 +111,9 @@ async def evaluate_all(retriever_label: str = "Baseline (BM25 + TF-IDF RRF)"):
         "in_domain_answer_relevancy": round(sum(in_domain_relevancies) / len(in_domain_relevancies) * 100, 2),
     }
 
-    print(json.dumps(metrics, indent=2, ensure_ascii=False))
+    print("\n" + json.dumps(metrics, indent=2, ensure_ascii=False))
     with open("eval_report.json", "w", encoding="utf-8") as f:
-        json.dump(metrics, f, ensure_ascii=False, indent=2)
+        json.dump(metrics, f, indent=2, ensure_ascii=False)
 
 if __name__ == "__main__":
     asyncio.run(evaluate_all())

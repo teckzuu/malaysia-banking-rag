@@ -1,10 +1,10 @@
 {
-  "retriever": "Baseline (BM25 + TF-IDF RRF)",
+  "retriever": "v1.2-prod (Jieba BM25 + api_embedding RRF, 54 chunks)",
   "total_cases": 20,
   "rbac_leakage_rate": "0.00% (0/4)",
   "abstention_accuracy": "100.00% (4/4)",
-  "context_recall": 83.33,
-  "context_precision_at_1": 83.33,
-  "faithfulness": 95.0,
-  "in_domain_answer_relevancy": 83.33
+  "context_recall": 100.0,
+  "context_precision_at_1": 66.67,
+  "faithfulness": 70.0,
+  "in_domain_answer_relevancy": 75.0
 }

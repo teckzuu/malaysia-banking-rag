@@ -43,7 +43,7 @@ class BankingRAGAssistant:
 
     @observe(name="hybrid-retrieval")
     def _retrieve_step(self, safe_query: str, user_role: str):
-        return self.retriever.search(safe_query, user_role=user_role, top_k=2)
+        return self.retriever.search(safe_query, user_role=user_role, top_k=4)
 
     @observe(name="banking-rag-query")
     async def _run_safe_rag(self, safe_query: str, user_role: str) -> dict:
