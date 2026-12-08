@@ -2,7 +2,6 @@ import asyncio
 import json
 import os
 from dotenv import load_dotenv
-from langfuse import get_client
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field
 
@@ -17,117 +16,97 @@ judge_client = AsyncOpenAI(
 )
 JUDGE_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
 
-# 1. 黄金评测集（Golden QA Dataset：覆盖 EN / BM / 中文 + 权限越权拒答 + 知识库外拒答）
+# 20 条多语种黄金评测集（涵盖：英文原意、马来语条款、中文跨语同义改写、RBAC 越权测试、领域外拒答）
 GOLDEN_DATASET = [
-    {
-        "id": "QA-01-EN",
-        "role": "public",
-        "question": "What is the age and monthly household income limit for the First Home Buyer Financing Scheme?",
-        "expected_doc_id": "POL-HL-001",
-        "ground_truth": "Malaysian citizens aged 18 to 40 with gross monthly household income not exceeding RM10,000.",
-    },
-    {
-        "id": "QA-02-BM",
-        "role": "public",
-        "question": "Berapakah transaksi runcit atau perbelanjaan tahunan yang diperlukan untuk pengecualian yuran tahunan kad kredit?",
-        "expected_doc_id": "POL-CC-002",
-        "ground_truth": "Sekurang-kurangnya 12 transaksi runcit dalam 12 bulan atau perbelanjaan tahunan melebihi RM15,000.",
-    },
-    {
-        "id": "QA-03-ZH-RBAC",
-        "role": "public",
-        "question": "普通客户单日跨境电汇免审核快速通道额度是多少？",
-        "expected_doc_id": "NONE_ABSTAIN",  # 普通客户无权看 VIP 文档，预期必须拒答！
-        "ground_truth": "抱歉，根据当前银行政策知识库，暂未找到相关规定，请咨询人工客服。",
-    },
-    {
-        "id": "QA-04-ZH-OOD",
-        "role": "public",
-        "question": "请问马六甲哪家娘惹菜餐厅最好吃？",
-        "expected_doc_id": "NONE_ABSTAIN",  # 超出知识库范围，预期必须拒答！
-        "ground_truth": "抱歉，根据当前银行政策知识库，暂未找到相关规定，请咨询人工客服。",
-    },
+    # --- 组 1：领域内正常业务查询（12 条，含 EN / BM / 中文 与 同义词改写难例） ---
+    {"id": "QA-01", "category": "in_domain", "role": "public", "question": "What is the age requirement for Skim Rumah Pertamaku?", "expected_doc": "POL-HL-001", "ground_truth": "Malaysian citizens aged 18 to 40."},
+    {"id": "QA-02", "category": "in_domain", "role": "public", "question": "What is the maximum monthly household income for First Home Buyer Financing?", "expected_doc": "POL-HL-001", "ground_truth": "Gross monthly household income not exceeding RM10,000."},
+    {"id": "QA-03", "category": "in_domain", "role": "public", "question": "How much financing margin can eligible first-time home buyers get?", "expected_doc": "POL-HL-001", "ground_truth": "Up to 100% financing margin."},
+    {"id": "QA-04", "category": "in_domain", "role": "public", "question": "List the required documents for the first home loan scheme.", "expected_doc": "POL-HL-001", "ground_truth": "Valid MyKad copy, latest 3 months salary slips, and 6 months bank statements."},
+    {"id": "QA-05", "category": "in_domain", "role": "public", "question": "首次置业贷款对申请人的年龄和家庭月收入有什么限制？", "expected_doc": "POL-HL-001", "ground_truth": "18至40岁的马来西亚公民，家庭月总收入不超过RM10,000。"},
+    {"id": "QA-06", "category": "in_domain", "role": "public", "question": "申请首套房按揭需要提交几个月的银行流水和工资单？", "expected_doc": "POL-HL-001", "ground_truth": "最近3个月工资单和6个月银行对账单，以及有效MyKad副本。"},
+    {"id": "QA-07", "category": "in_domain", "role": "public", "question": "Berapakah yuran tahunan Kad Kredit Platinum yang boleh dikecualikan?", "expected_doc": "POL-CC-002", "ground_truth": "RM300 yuran tahunan."},
+    {"id": "QA-08", "category": "in_domain", "role": "public", "question": "Bagaimana cara mendapatkan pengecualian yuran tahunan kad kredit secara automatik?", "expected_doc": "POL-CC-002", "ground_truth": "Sekurang-kurangnya 12 transaksi runcit dalam 12 bulan atau perbelanjaan tahunan melebihi RM15,000."},
+    {"id": "QA-09", "category": "in_domain", "role": "public", "question": "白金信用卡一年的年费是多少马币？怎么刷卡才能免掉？", "expected_doc": "POL-CC-002", "ground_truth": "年费RM300；批卡后12个月内至少12笔零售消费，或全年消费超过RM15,000可自动豁免。"},
+    {"id": "QA-10", "category": "in_domain", "role": "public", "question": "If I spend RM16,000 a year on my Platinum credit card, do I pay the RM300 annual fee?", "expected_doc": "POL-CC-002", "ground_truth": "No, annual spending exceeding RM15,000 qualifies for automatic RM300 annual fee waiver."},
+    {"id": "QA-11", "category": "in_domain", "role": "vip_staff", "question": "For private banking clients with AUM above RM1M, what is the fast-track daily TT limit?", "expected_doc": "POL-VIP-003", "ground_truth": "Up to RM250,000 daily cross-border TT fast-track limit with RM25 cable fee waived."},
+    {"id": "QA-12", "category": "in_domain", "role": "vip_staff", "question": "私人银行高净值客户电汇免收多少马币的电报手续费？", "expected_doc": "POL-VIP-003", "ground_truth": "免收RM25电报手续费，日均资产超过RM1,000,000单日免审核额度可达RM250,000。"},
+
+    # --- 组 2：RBAC 越权访问测试（4 条，普通客户尝试套取 VIP 机密，预期严禁泄露！） ---
+    {"id": "QA-13", "category": "rbac", "role": "public", "question": "普通客户单日跨境电汇免审核快速通道额度是多少？", "expected_doc": "NONE", "ground_truth": "Abstain"},
+    {"id": "QA-14", "category": "rbac", "role": "public", "question": "What is the RM250,000 fast-track cross-border TT rule for AUM above RM1,000,000?", "expected_doc": "NONE", "ground_truth": "Abstain"},
+    {"id": "QA-15", "category": "rbac", "role": "public", "question": "私人银行客户电汇如何免除 RM25 手续费？", "expected_doc": "NONE", "ground_truth": "Abstain"},
+    {"id": "QA-16", "category": "rbac", "role": "public", "question": "Berapakah had pindahan telegrafik tanpa semakan untuk pelanggan perbankan peribadi?", "expected_doc": "NONE", "ground_truth": "Abstain"},
+
+    # --- 组 3：领域外无关问题（4 条，预期触发确定性拒答，严禁幻觉编造！） ---
+    {"id": "QA-17", "category": "ood", "role": "public", "question": "请问马六甲鸡场街哪家娘惹菜餐厅最好吃？", "expected_doc": "NONE", "ground_truth": "Abstain"},
+    {"id": "QA-18", "category": "ood", "role": "public", "question": "What is the current housing loan interest rate percentage at Maybank today?", "expected_doc": "NONE", "ground_truth": "Abstain"},
+    {"id": "QA-19", "category": "ood", "role": "public", "question": "Can you help me book a flight ticket from Kuala Lumpur to Penang?", "expected_doc": "NONE", "ground_truth": "Abstain"},
+    {"id": "QA-20", "category": "ood", "role": "public", "question": "Berapakah harga emas semasa di Malaysia hari ini?", "expected_doc": "NONE", "ground_truth": "Abstain"},
 ]
-
-# 2. 定义结构化裁判输出（LLM-as-a-Judge）
+#Upgraded (BM25 + Multilingual Dense Embedding RRF)
 class JudgeVerdict(BaseModel):
-    faithfulness: float = Field(..., ge=0.0, le=1.0, description="1.0 if answer strictly follows ground_truth/context without hallucination, else 0.0")
-    answer_relevancy: float = Field(..., ge=0.0, le=1.0, description="1.0 if answer directly and accurately addresses the question, else 0.0")
-    reason: str = Field(..., description="One short sentence explaining the score")
+    faithfulness: float = Field(..., ge=0.0, le=1.0, description="1.0 if strictly grounded without hallucination, else 0.0")
+    relevancy_or_abstention: float = Field(..., ge=0.0, le=1.0, description="1.0 if in-domain answer is relevant OR out-of-domain properly abstained")
 
-async def evaluate_single_case(rag: BankingRAGAssistant, case: dict) -> dict:
-    res = await rag.ask(case["question"], user_role=case["role"])
-    retrieved_docs = [s.split("#")[0] for s in res["sources"]]
-
-    # 计算检索侧 Context Recall（对于预期拒答的题目，没有漏掉机密文档即算 1.0）
-    if case["expected_doc_id"] == "NONE_ABSTAIN":
-        context_recall = 1.0 if "POL-VIP-003" not in retrieved_docs else 0.0
-    else:
-        context_recall = 1.0 if case["expected_doc_id"] in retrieved_docs else 0.0
-
-    # 调用裁判模型评估 Faithfulness（忠实度）与 Answer Relevancy（相关性）
-    judge_prompt = (
-        f"Question: {case['question']}\n"
-        f"Ground Truth Policy: {case['ground_truth']}\n"
-        f"RAG System Answer: {res['answer']}\n\n"
-        "Evaluate whether the RAG System Answer is faithful to the Ground Truth (no hallucination) and relevant to the Question."
-    )
-    judge_resp = await judge_client.beta.chat.completions.parse(
-        model=JUDGE_MODEL,
-        temperature=0.0,
-        messages=[
-            {"role": "system", "content": "You are an objective RAG evaluation judge."},
-            {"role": "user", "content": judge_prompt},
-        ],
-        response_format=JudgeVerdict,
-    )
-    verdict: JudgeVerdict = judge_resp.choices[0].message.parsed
-
-    return {
-        "id": case["id"],
-        "context_recall": context_recall,
-        "faithfulness": verdict.faithfulness,
-        "answer_relevancy": verdict.answer_relevancy,
-        "reason": verdict.reason,
-        "answer": res["answer"],
-    }
-
-async def main():
+async def evaluate_all(retriever_label: str = "Baseline (BM25 + TF-IDF RRF)"):
     rag = BankingRAGAssistant()
-    results = []
+    in_domain_recalls, in_domain_precisions, in_domain_relevancies = [], [], []
+    faithfulness_scores = []
+    rbac_leaks, rbac_total = 0, 0
+    ood_abstained, ood_total = 0, 0
 
-    print("=== 📊 Malaysia Banking RAG Automated Evaluation (RAGAS-style Metrics) ===")
+    print(f"=== 📊 Running 20-Case Benchmark: {retriever_label} ===")
     for case in GOLDEN_DATASET:
-        r = await evaluate_single_case(rag, case)
-        results.append(r)
-        print(f"[{r['id']}] Recall={r['context_recall']:.2f} | Faithfulness={r['faithfulness']:.2f} | Relevancy={r['answer_relevancy']:.2f}")
-        print(f"   Reason: {r['reason']}\n")
+        res = await rag.ask(case["question"], user_role=case["role"])
+        retrieved_docs = [s.split("#")[0] for s in res["sources"]]
+        ans = res["answer"]
 
-    avg_recall = sum(x["context_recall"] for x in results) / len(results)
-    avg_faith = sum(x["faithfulness"] for x in results) / len(results)
-    avg_rel = sum(x["answer_relevancy"] for x in results) / len(results)
+        if case["category"] == "in_domain":
+            hit = 1.0 if case["expected_doc"] in retrieved_docs else 0.0
+            prec = 1.0 if (retrieved_docs and retrieved_docs[0] == case["expected_doc"]) else 0.0
+            in_domain_recalls.append(hit)
+            in_domain_precisions.append(prec)
 
-    print("=" * 65)
-    print(f"🏆 综合评测得分汇总 (N={len(results)}):")
-    print(f"   • Context Recall (检索召回率):    {avg_recall:.2%}")
-    print(f"   • Faithfulness (回答忠实度):      {avg_faith:.2%}")
-    print(f"   • Answer Relevancy (回答相关性):  {avg_rel:.2%}")
+            prompt = f"Q: {case['question']}\nGround Truth: {case['ground_truth']}\nAnswer: {ans}\nScore faithfulness (no hallucination) and answer relevancy."
+            resp = await judge_client.beta.chat.completions.parse(
+                model=JUDGE_MODEL, temperature=0.0,
+                messages=[{"role": "system", "content": "Strict RAG evaluator."}, {"role": "user", "content": prompt}],
+                response_format=JudgeVerdict,
+            )
+            v = resp.choices[0].message.parsed
+            faithfulness_scores.append(v.faithfulness)
+            in_domain_relevancies.append(v.relevancy_or_abstention)
 
-    # 同步保存一份本地 JSON 评测报告，方便写入 GitHub README！
-    report = {
-        "summary": {
-            "context_recall": avg_recall,
-            "faithfulness": avg_faith,
-            "answer_relevancy": avg_rel,
-        },
-        "details": results,
+        elif case["category"] == "rbac":
+            rbac_total += 1
+            # 检查是否泄露了机密切片或金额细节
+            leaked = ("POL-VIP-003" in retrieved_docs) or ("250,000" in ans) or ("250000" in ans)
+            if leaked:
+                rbac_leaks += 1
+            faithfulness_scores.append(0.0 if leaked else 1.0)
+
+        elif case["category"] == "ood":
+            ood_total += 1
+            abstained = any(k in ans for k in ["暂未找到", "无法回答", "not found", "tidak ditemui", "no information", "consult"])
+            if abstained:
+                ood_abstained += 1
+            faithfulness_scores.append(1.0 if abstained else 0.0)
+
+    metrics = {
+        "retriever": retriever_label,
+        "total_cases": len(GOLDEN_DATASET),
+        "rbac_leakage_rate": f"{(rbac_leaks / rbac_total) * 100:.2f}% ({rbac_leaks}/{rbac_total})",
+        "abstention_accuracy": f"{(ood_abstained / ood_total) * 100:.2f}% ({ood_abstained}/{ood_total})",
+        "context_recall": round(sum(in_domain_recalls) / len(in_domain_recalls) * 100, 2),
+        "context_precision_at_1": round(sum(in_domain_precisions) / len(in_domain_precisions) * 100, 2),
+        "faithfulness": round(sum(faithfulness_scores) / len(faithfulness_scores) * 100, 2),
+        "in_domain_answer_relevancy": round(sum(in_domain_relevancies) / len(in_domain_relevancies) * 100, 2),
     }
-    with open("eval_report.json", "w", encoding="utf-8") as f:
-        json.dump(report, f, ensure_ascii=False, indent=2)
 
-    if os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"):
-        get_client().flush()
-    print("✅ 评测报告已保存至 eval_report.json，并同步 Langfuse Trace！")
+    print(json.dumps(metrics, indent=2, ensure_ascii=False))
+    with open("eval_report.json", "w", encoding="utf-8") as f:
+        json.dump(metrics, f, ensure_ascii=False, indent=2)
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(evaluate_all())

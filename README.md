@@ -1,24 +1,26 @@
 # Malaysia Banking Multilingual RAG Assistant
 
-🚀 **Live Demo**: [https://malaysia-banking-rag.onrender.com/](https://malaysia-banking-rag.onrender.com/)  
+🚀 **Live Demo**: [https://onrender.com](https://onrender.com)  
 *(Note: Hosted on Render Free Tier — initial cold start after inactivity may take ~30–60 seconds.)*
 
 An enterprise-grade **Retrieval-Augmented Generation (RAG)** service tailored for Malaysian financial compliance (**PDPA**) and multilingual customer support (**English, Bahasa Melayu, and Chinese**).
 
-## Key Security, Compliance & Evaluation Highlights
-Prioritizing financial boundary control and zero-hallucination grounding:
-- **RBAC Data Leakage Rate**: `0.00% (0/1)` — Metadata pre-filtering strictly isolates `public` customer policies from confidential `vip_staff` internal guidelines prior to retrieval (mitigating **OWASP LLM08**).
-- **Out-of-Domain Abstention Accuracy**: `100.00% (1/1)` — Deterministic refusal on ungrounded queries prevents hallucinated banking advice (mitigating **OWASP LLM09**).
-- **Context Recall**: `100.00%` | **Faithfulness (Groundedness)**: `100.00%` | **In-Domain Answer Relevancy**: `100.00%`
-- **Malaysia PDPA Anonymization**: Automated irreversible redaction (`[MYKAD_REDACTED]`, `[MY_PHONE_REDACTED]`) applied both before document indexing and prior to external LLM API / Langfuse Cloud trace transmission.
+## Key Security, Compliance & Benchmark Highlights (20-Case Golden Set)
+Evaluated across 20 multilingual queries (EN / BM / ZH), cross-lingual paraphrases, RBAC boundary checks, and out-of-domain abstention cases:
 
-## Architecture & Engineering Trade-Offs
-- **Two-Stage Hybrid Retrieval**: Combines **BM25** exact lexical matching (for policy codes & Bahasa Melayu terminology) with vector similarity merged via **Reciprocal Rank Fusion (RRF)** (`k=60`) to stay within Render's `512MB` free-tier memory envelope.
-- **Inline Source Citations**: Enforces `[Doc-ID#Chunk]` attribution for every factual claim.
-- **Observability**: End-to-end tracing via **Langfuse** with pre-trace PII sanitization.
+| Retrieval Architecture | RBAC Leakage Rate | Abstention Accuracy | Context Recall | Context Precision@1 | Faithfulness | In-Domain Relevancy |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **v1.0 Baseline** (`BM25 + TF-IDF RRF`) | `0.00% (0/4)` | `100.00% (4/4)` | `75.00%` | `75.00%` | `85.00%` | `83.33%` |
+| **v1.1 Upgraded** (`BM25 + Multilingual Dense RRF`) | **`0.00% (0/4)`** | **`100.00% (4/4)`** | **`91.67% (+16.67%)`** | **`75.00%`** | **`90.00% (+5.00%)`** | **`83.33%`** |
+
+### Engineering Trade-Offs & Security Controls
+- **Why Hybrid RRF (`BM25 + ONNX Dense Embedding`)**: Lexical-only matching (`TF-IDF`) suffered a `16.67%` recall drop on cross-lingual Chinese/Malay paraphrased queries. Upgrading to quantized ONNX `paraphrase-multilingual-MiniLM-L12-v2` (`fastembed`) recovered semantic recall while staying within Render's `512MB` free-tier RAM envelope.
+- **Role-Based Access Control (OWASP LLM08)**: Metadata pre-filtering strictly isolates `public` customer policies from confidential `vip_staff` guidelines prior to retrieval.
+- **Malaysia PDPA Compliance**: Irreversible anonymization (`[MYKAD_REDACTED]`, `[MY_PHONE_REDACTED]`) applied both before document indexing and prior to external LLM API / Langfuse Cloud trace transmission.
+- **Strict Grounding & Citations**: Enforces `[Doc-ID#Chunk]` attribution and deterministic abstention (mitigating **OWASP LLM09**).
 
 ## Quick Start
-1. Copy `.env.example` to `.env` and configure `LLM_API_KEY`, `LLM_BASE_URL`, and `LANGFUSE_*` variables.
+1. Copy `.env.example` to `.env` and fill in `LLM_API_KEY`, `LLM_BASE_URL`, and `LANGFUSE_*`.
 2. Run locally:
    ```bash
    uv sync
