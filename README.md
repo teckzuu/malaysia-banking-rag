@@ -1,6 +1,6 @@
 # Malaysia Banking Multilingual RAG Assistant
 
-🚀 **Live Demo**: [https://onrender.com](https://onrender.com)  
+🚀 **Live Demo**: [https://malaysia-banking-rag.onrender.com/](https://malaysia-banking-rag.onrender.com/)  
 *(Note: Hosted on Render Free Tier — initial cold start after inactivity may take ~30–60 seconds.)*
 
 An enterprise-grade **Retrieval-Augmented Generation (RAG)** service tailored for Malaysian financial compliance (**PDPA**) and multilingual customer support (**English, Bahasa Melayu, and Chinese**).
@@ -13,7 +13,7 @@ Prioritizing financial boundary control and zero-hallucination grounding:
 - **Malaysia PDPA Anonymization**: Automated irreversible redaction (`[MYKAD_REDACTED]`, `[MY_PHONE_REDACTED]`) applied both before document indexing and prior to external LLM API / Langfuse Cloud trace transmission.
 
 ## Architecture & Engineering Trade-Offs
-- **Two-Stage Hybrid Retrieval**: Combines **BM25** exact lexical matching (for policy codes & Bahasa Melayu terminology) with n-gram vector similarity merged via **Reciprocal Rank Fusion (RRF)** (`k=60`) to stay within Render's `512MB` free-tier memory envelope *(benchmarking against API Dense Embeddings planned in v1.1)*.
+- **Two-Stage Hybrid Retrieval**: Combines **BM25** exact lexical matching (for policy codes & Bahasa Melayu terminology) with vector similarity merged via **Reciprocal Rank Fusion (RRF)** (`k=60`) to stay within Render's `512MB` free-tier memory envelope.
 - **Inline Source Citations**: Enforces `[Doc-ID#Chunk]` attribution for every factual claim.
 - **Observability**: End-to-end tracing via **Langfuse** with pre-trace PII sanitization.
 
