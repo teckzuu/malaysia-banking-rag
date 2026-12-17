@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Desk · Malaysia</title>
+<style>
+*{box-sizing:border-box}aside,section{min-width:0}select{display:block;width:100%;padding:10px;border-radius:6px}#notice{display:block}#file{font-size:12px}body{margin:0;background:#f5f6f2;color:#173d36;font:16px/1.55 system-ui}header,nav,main{max-width:1160px;margin:auto;padding:22px 4%}header{display:flex;align-items:center;justify-content:space-between;gap:12px}strong{font-size:21px;letter-spacing:-.6px}strong i{display:inline-block;background:#175743;color:#dbfa83;padding:3px 11px;border-radius:10px;margin-right:9px}small,label{font-size:13px;color:#526862}nav{padding-block:0;border-bottom:1px solid #d3dfd6}button,input,textarea{font:inherit;color:inherit;border:none;background:none}button{cursor:pointer;font-weight:600;font-size:14px;padding:11px 15px;border-radius:10px}nav button{border-radius:0;border-bottom:3px solid transparent}nav button[aria-selected=true]{border-color:#167555}main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(240px,1fr);gap:30px;margin-top:3vh}h1{font:normal clamp(32px,4vw,50px)/1.12 Georgia;margin:12px 0 22px;letter-spacing:-1px}h2{font-size:18px;margin:0 0 12px}p{margin:10px 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}form,aside,article{border:1px solid #d9e1da;background:white;border-radius:18px;padding:22px;margin:16px 0}form{box-shadow:0 8px 24px #173d3609}textarea{width:100%;resize:vertical;min-height:98px}form footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e6ebe6;padding-top:14px}form button{background:#14553f;color:white}button:disabled{opacity:.5}#ideas button{background:#e4ece4;margin:4px 6px 4px 0;font-weight:500}aside{align-self:start}summary{cursor:pointer;font-weight:600}details{padding:15px 0;border-top:1px solid #e3e9e3;overflow-wrap:anywhere}input{width:100%;border:1px solid #afbeb6;border-radius:8px;padding:9px;margin-top:8px}output{font-size:14px;color:#984d23}#metrics{grid-column:1/-1}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}#cards article{margin:0}#cards b{font-size:29px;display:block}#history button{display:block;text-align:left;overflow-wrap:anywhere;width:100%;padding-left:0}#answer{border-left:4px solid #13855f}#answer p{line-height:1.8}#mode{background:#e5eddd;padding:6px 12px;border-radius:20px}button:hover{filter:brightness(.91);text-decoration:underline}
+@media(max-width:720px){main{grid-template-columns:1fr;margin-top:0;gap:0}strong{font-size:17px}header small{font-size:11px}form,aside,article{padding:16px}}
+</style>
+<header><strong><i>◈</i> Policy Desk</strong><small id="mode">Malaysia · Demo</small></header>
+<nav><button aria-selected="true" id="ask">Assistant</button><button aria-selected="false" id="eval">Evaluation</button></nav>
+<main><section id="chat"><small>MY &nbsp; / &nbsp; BANKING KNOWLEDGE</small><h1>Which policy can we help you find?</h1>
+<form><textarea aria-label="Policy question" maxlength="1000" required placeholder="Ask about loans, cards or transfers…"></textarea>
+<footer><small>EN &nbsp; BM &nbsp; 中文</small><button>Ask policy desk &nbsp; ↗</button></footer></form>
+<div id="ideas"><button>How do I qualify for a first home loan?</button><button>Bagaimana cara memohon pengecualian yuran kad?</button><button>如何冻结我的账户？</button></div>
+<output role="status"></output><article hidden id="answer"></article><p><small>Demo policies only. Avoid entering personal or account information.</small></p></section>
+<aside><h2>Retrieved sources</h2><div id="sources"><p>Select a question to see the policy passages used for context.</p></div>
+<details id="account" open><summary>Account</summary>
+<div id="credentials"><input id="username" aria-label="Username" placeholder="Username" autocomplete="username">
+<input type="password" id="password" aria-label="Password" autocomplete="current-password" placeholder="Password">
+<button id="login">Sign in</button><small>Guest searches stay in this tab.</small></div>
+<div id="profile" hidden><b id="who"></b><br><button id="logout">Sign out</button><button id="erase">Delete history</button></div>
+<div id="library" hidden><label>Search in
+<select id="collection"><option value="policies">Bank policies</option><option value="staff">Staff uploads</option></select></label>
+<p><small>Staff only · Local text search. Use sample .txt or .md files up to 60 KB.</small></p>
+<input type="file" id="file" accept=".txt,.md" aria-label="Upload document"><button id="upload">Index document</button><div id="docs"></div></div>
+<output id="notice"></output></details>
+<details open><summary>Recent questions</summary><div id="history"></div><button id="clear">End session</button></details></aside>
+<section id="metrics" hidden><small>SAVED EVALUATION · NOT LIVE</small><h1>Retrieval quality</h1><p id="model"></p><div id="cards"></div><p>Historical results from eval_report.json. Small samples do not establish production reliability.</p></section></main>
+<script>
+const $=s=>document.querySelector(s),q=$('textarea'),token={value:''},answer=$('#answer'),sources=$('#sources'),statusBox=$('output');
+const add=(el,tag,text)=>{const child=document.createElement(tag);child.textContent=text;el.append(child);return child};
+let generation=0;
+function clearSession(){generation++;token.value='';q.value='';answer.replaceChildren();answer.hidden=true;sources.replaceChildren();$('#history').replaceChildren();statusBox.textContent=''}
+$('#clear').onclick=signout;
+const notice=$('#notice');
+async function api(path,options={}){
+ const headers={'Content-Type':'application/json'};
+ if(token.value)headers.Authorization='Bearer '+token.value;
+ const r=await fetch('/api/'+path,{...options,headers,cache:'no-store'});
+ if(!r.ok){if(r.status===401)signout();throw Error(r.status===409?'Already indexed.':'Request failed. Check your credentials or file.')}
+ return r.json()
+}
+function signout(){
+ clearSession();$('#profile').hidden=$('#library').hidden=true;$('#credentials').hidden=false;
+ $('#docs').replaceChildren();$('#file').value='';$('#collection').value='policies';$('#who').textContent='';notice.textContent=''
+}
+function remember(d){const h=$('#history'),btn=add(h,'button',d.safe_query);btn.onclick=()=>show(d);h.prepend(btn);if(h.children.length>30)h.lastChild.remove()}
+async function docs(){
+ const session=token.value,rows=await api('documents');if(session!==token.value)return;
+ $('#docs').replaceChildren();rows.forEach(row=>add($('#docs'),'p',row.title))
+}
+$('#login').onclick=async()=>{
+ try{
+  const data=await api('login',{method:'POST',body:JSON.stringify({username:$('#username').value,password:$('#password').value})});
+  signout();token.value=data.token;$('#credentials').hidden=true;$('#profile').hidden=false;
+  $('#who').textContent=data.username+' · '+data.role;$('#library').hidden=data.role!=='vip_staff';
+  const rows=await api('history');if(token.value!==data.token)return;
+  rows.reverse().forEach(remember);if(data.role==='vip_staff')await docs()
+ }catch(e){notice.textContent=e.message}finally{$('#password').value=''}
+};
+$('#logout').onclick=signout;
+$('#erase').onclick=async()=>{if(!confirm('Delete all saved questions and answers for this account?'))return;
+ try{await api('history',{method:'DELETE'});signout()}catch(e){notice.textContent=e.message}};
+$('#upload').onclick=async()=>{
+ const f=$('#file').files[0];if(!f||f.size>60000||!/[.](txt|md)$/i.test(f.name)){notice.textContent='Select a small text or Markdown file.';return}
+ try{await api('documents',{method:'POST',body:JSON.stringify({title:f.name,body:await f.text()})});$('#collection').value='staff';notice.textContent='Indexed for staff searches.';await docs()}catch(e){notice.textContent=e.message}
+};
+function show(d){
+ if(d.retrieval_mode.startsWith('Staff library'))$('#collection').value='staff';
+ answer.hidden=false;answer.replaceChildren();sources.replaceChildren();
+ add(answer,'small',d.retrieval_mode+(d.degraded?' · Fallback active':'')+(d.elapsed?' · '+d.elapsed+' ms':' · Saved'));
+ add(answer,'p',d.answer);add(answer,'small','Filtered question · '+d.safe_query);
+ for(const p of d.passages){const item=add(sources,'details','');add(item,'summary',p.id+' · '+p.title);add(item,'p',p.text)}
+ if(!d.passages.length)add(sources,'p','No matching passages.');
+}
+$('#ideas').onclick=e=>{if(e.target.tagName==='BUTTON'){q.value=e.target.textContent;q.focus()}};
+$('form').onsubmit=async e=>{
+ e.preventDefault();if(!q.value.trim())return;
+ const epoch=++generation,headers={'Content-Type':'application/json'};
+ if(token.value)headers.Authorization='Bearer '+token.value;
+ statusBox.textContent='Searching policy passages…';answer.hidden=true;sources.replaceChildren();$('form button').disabled=true;
+ try{
+  const start=performance.now(),r=await fetch('/api/ask',{method:'POST',headers,body:JSON.stringify({query:q.value,collection:$('#collection').value})});
+  if(!r.ok)throw Error(r.status===403?'Access denied. Sign in again.':'Request failed. Check the service and try again.');
+  const data=await r.json();if(epoch!==generation)return;
+  data.elapsed=Math.round(performance.now()-start);statusBox.textContent='';show(data);q.value='';
+  remember(data)
+ }catch(err){if(epoch===generation)statusBox.textContent=err.message}finally{$('form button').disabled=false}
+};
+async function tab(metrics){
+ $('#metrics').hidden=!metrics;$('#chat').hidden=$('aside').hidden=metrics;
+ $('#ask').setAttribute('aria-selected',!metrics);$('#eval').setAttribute('aria-selected',metrics);
+ if(!metrics)return;
+ try{
+ const r=await fetch('/api/evaluation');if(!r.ok)throw Error();
+ const d=await r.json();$('#model').textContent=d.retriever;$('#cards').replaceChildren();
+ for(const [k,v] of Object.entries(d)){if(k==='retriever')continue;const c=add($('#cards'),'article','');add(c,'small',k.replaceAll('_',' '));add(c,'b',String(v)+(typeof v==='number'&&k!=='total_cases'?'%':''))}
+ }catch{$('#model').textContent='Saved evaluation unavailable.'}
+}
+$('#ask').onclick=()=>tab(false);$('#eval').onclick=()=>tab(true);
+fetch('/health').then(r=>r.json()).then(d=>$('#mode').textContent=d.chunks+' chunks · '+d.retrieval_mode).catch(()=>$('#mode').textContent='Service offline');
+</script></html>

@@ -1,5 +1,22 @@
-
 Malaysia Banking Multilingual RAG Assistant
+
+## Run the local portfolio demo
+
+On Windows, double-click **Start demo.cmd** with uv and Python 3.14 installed. The first launch downloads packages. The local server opens http://127.0.0.1:8000. Read both generated credentials in the terminal. Stop with Ctrl+C. Each launch rotates the two demo passwords and signing secret while retaining demo.sqlite3. Keep the terminal private.
+
+Sign in as demo-vip_staff and index a sample Markdown or text file. The file selector accepts up to 60 KB. Search Staff uploads to see local matches. Sign out and sign in again to inspect saved answers. The demo-customer account cannot use the staff library. Guest searches are not saved. Delete history removes saved questions and answers for this account.
+
+The local policy preview uses keywords over sections of the six sample documents. The Evaluation tab displays historical metrics from eval_report.json. The original hybrid provider mode needs its full environment and may use external services. Staff uploads use a separate local keyword search in both modes. Staff can read all uploaded passages. Use synthetic text only. Masking covers selected ID and phone formats. The last 30 results per account are stored in plain text, scoped to username and role. They are not passed to the model as conversation memory.
+
+## Account and deployment guide
+
+Install requirements-preview.txt in an isolated Python 3.14 environment. For the account workflow configure a random JWT_SECRET of at least 32 characters and set POLICY_DB to a writable SQLite filename or PostgreSQL URL. Provision accounts with python identity.py USER ROLE. Choose customer or vip_staff. Set POLICY_OFFLINE=1, REFUND_MODE=mcp, TOOL_TIMEOUT=40 and PYTHON_DOTENV_DISABLED=1. Start python -m uvicorn app:app --port 8000. The login endpoint issues a 30-minute JWT held in page memory. Logout clears the browser session. Tokens remain valid until expiry. Legacy API keys are disabled when JWT_SECRET is set.
+
+For Docker Compose, inject a long random JWT_SECRET and a URL-safe DB_PASSWORD from a secret manager, then run docker compose -f compose.demo.yml up --build -d. Create accounts with docker compose -f compose.demo.yml exec web python identity.py USER ROLE. The demo image is limited to offline dependencies and the port is bound to loopback. For a managed container use Dockerfile.demo, the same port and a dedicated PostgreSQL URL with TLS. Configure HTTPS, login throttling, resource limits, backups and retention before considering public traffic. This is a portfolio demo.
+
+Run python -m unittest discover -v with demo environment variables unset for SQLite checks. Use TEST_POSTGRES only with a new disposable database for python -m unittest test_accounts. CI defines separate database and container checks.
+
+## Original project overview
 
 🚀 Live Demo: https://malaysia-banking-rag.onrender.com/
 (Note: Hosted on Render Free Tier — initial cold start after inactivity may take ~30–60 seconds. Check GET /health to inspect active retrieval mode and chunk count.)

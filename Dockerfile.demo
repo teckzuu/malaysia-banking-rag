@@ -1,0 +1,9 @@
+FROM python:3.14-slim
+WORKDIR /app
+COPY requirements-preview.txt ./
+RUN pip install --no-cache-dir -r requirements-preview.txt && useradd --create-home demo
+COPY identity.py app.py policy.html offline_policy.py ingest.py privacy.py library.py eval_report.json ./
+ENV PYTHON_DOTENV_DISABLED=1 POLICY_OFFLINE=1 REFUND_MODE=mcp TOOL_TIMEOUT=40 PYTHONDONTWRITEBYTECODE=1
+USER demo
+EXPOSE 8000
+CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

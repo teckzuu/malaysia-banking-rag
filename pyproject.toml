@@ -8,6 +8,8 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "PyJWT==2.15.1",
+    "psycopg[binary]==3.3.10",
     "fastapi>=0.165.2",
     "jieba>=0.42.1",
     "langfuse>=5.3.0",

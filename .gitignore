@@ -16,3 +16,10 @@ __pycache__/
 
 embeddings_cache.npy
 
+
+.venv-review/
+.venv-preview/
+
+*.sqlite3*
+.env.*
+!.env.example

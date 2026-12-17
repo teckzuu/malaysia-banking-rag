@@ -1,15 +1,28 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from rag_pipeline import BankingRAGAssistant
+import json
+import identity
+import library
+from typing import Literal
+import os
+import secrets
+from pathlib import Path
 
-rag_engine: BankingRAGAssistant | None = None
+ROOT = Path(__file__).parent
+
+rag_engine = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global rag_engine
-    rag_engine = BankingRAGAssistant()
+    if os.getenv("POLICY_OFFLINE") == "1":
+        from offline_policy import LocalPreview
+        rag_engine = LocalPreview()
+    else:
+        from rag_pipeline import BankingRAGAssistant
+        rag_engine = BankingRAGAssistant()
     yield
 
 app = FastAPI(
@@ -19,8 +32,46 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.post("/api/login")(identity.login)
+
+
+def staff(authorization):
+    name, role = identity.user(authorization)
+    if role != "vip_staff":
+        raise HTTPException(403, "Staff only")
+    return name
+
+
+class Upload(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    body: str = Field(max_length=60000)
+
+
+@app.post("/api/documents")
+def upload(doc: Upload, authorization: str = Header("")):
+    staff(authorization)
+    return library.save_document(doc.title, doc.body)
+
+
+@app.get("/api/documents")
+def list_documents(authorization: str = Header("")):
+    staff(authorization)
+    return library.documents()
+
+
+@app.get("/api/history")
+def history(authorization: str = Header("")):
+    return library.history(*identity.user(authorization))
+
+
+@app.delete("/api/history")
+def forget(authorization: str = Header("")):
+    return library.history(*identity.user(authorization), clear=True)
+
+
 class QueryRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=1000)
+    query: str = Field(..., min_length=1, max_length=1000, pattern=r"\S")
+    collection: Literal["policies", "staff"] = "policies"
     user_role: str = Field("public", pattern="^(public|vip_staff)$")
 
 @app.get("/health")
@@ -33,38 +84,40 @@ async def health():
 
 
 @app.post("/api/ask")
-async def ask_rag(req: QueryRequest):
-    return await rag_engine.ask(raw_query=req.query, user_role=req.user_role)
+async def ask_rag(req: QueryRequest, response: Response, authorization: str = Header("")):
+    response.headers["Cache-Control"] = "no-store"
+    role = "public"
+    name = None
+    if authorization and os.getenv("JWT_SECRET"):
+        name, role = identity.user(authorization)
+    elif authorization:
+        expected = os.getenv("STAFF_ACCESS_KEY", "")
+        if not expected or not secrets.compare_digest(
+            authorization.encode(), ("Bearer " + expected).encode()
+        ):
+            raise HTTPException(403, "Invalid staff key")
+        role = "vip_staff"
+    if req.user_role == "vip_staff" and role != "vip_staff":
+        raise HTTPException(403, "Staff credentials required")
+    if req.collection == "staff":
+        staff(authorization)
+        result = library.search(req.query)
+    else:
+        result = await rag_engine.ask(raw_query=req.query, user_role=role)
+    if name:
+        library.history(name, role, result)
+    return result
 
-# 内置极简前端演示页面（访问根路径 / 即可直接体验多语问答、权限切换与引用溯源！）
-@app.get("/", response_class=HTMLResponse)
-async def home_ui():
-    return """
-    <!DOCTYPE html>
-    <html>
-    <head><meta charset="utf-8"><title>Malaysia Banking RAG Demo</title></head>
-    <body style="font-family: sans-serif; max-width: 720px; margin: 40px auto; padding: 20px;">
-      <h2>🏦 Malaysia Multilingual Banking RAG Assistant</h2>
-      <p>Supports <b>EN / BM / 中文</b>, Hybrid Search (BM25 + Vector + RRF), RBAC & PDPA Anonymization.</p>
-      <label>Role: <select id="role"><option value="public">Public Customer</option><option value="vip_staff">VIP Relationship Manager</option></select></label><br><br>
-      <textarea id="q" rows="3" style="width:100%;" placeholder="Ask about First Home Loan, Credit Card Annual Fee Waiver, or VIP TT limit..."></textarea><br><br>
-      <button onclick="send()" style="padding: 10px 20px; cursor: pointer;">Ask RAG Assistant</button>
-      <pre id="out" style="background:#f4f4f4; padding:15px; margin-top:20px; white-space:pre-wrap;"></pre>
-      <script>
-        async function send() {
-          document.getElementById('out').innerText = 'Searching & Generating...';
-          const res = await fetch('/api/ask', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({query: document.getElementById('q').value, user_role: document.getElementById('role').value})
-          });
-          const data = await res.json();
-          document.getElementById('out').innerText =
-            '🛡️ PDPA Sanitized Query: ' + data.safe_query + '\\n' +
-            '📚 Cited Chunks: ' + JSON.stringify(data.sources) + '\\n\\n' +
-            '🤖 Answer:\\n' + data.answer;
-        }
-      </script>
-    </body>
-    </html>
-    """
+
+@app.get("/api/evaluation")
+def evaluation():
+    report = json.loads((ROOT / "eval_report.json").read_text(encoding="utf-8"))
+    allowed = ("retriever", "total_cases", "rbac_leakage_rate", "abstention_accuracy",
+               "context_recall", "context_precision_at_1", "faithfulness",
+               "in_domain_answer_relevancy")
+    return {name: report[name] for name in allowed if name in report}
+
+
+@app.get("/")
+def home_ui():
+    return FileResponse(ROOT / "policy.html")

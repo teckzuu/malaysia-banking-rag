@@ -1,6 +1,6 @@
 import asyncio
 import os
-import re
+from privacy import anonymize_query
 from dotenv import load_dotenv
 from langfuse import get_client, observe
 from openai import AsyncOpenAI
@@ -29,12 +29,6 @@ RAG_SYSTEM_PROMPT = """
 4. 使用与用户提问相同的语言（中文、英文或马来文）简洁作答。
 </constraints>
 """
-
-def anonymize_query(text: str) -> str:
-    """发往 LLM 和 Langfuse 前的统一 PDPA 脱敏出口"""
-    text = re.sub(r"\b\d{6}-?\d{2}-?\d{4}\b", "[MYKAD_REDACTED]", text)
-    text = re.sub(r"(?:\+?60|0)1[0-9]-?\d{3,4}\s?\d{4}\b", "[MY_PHONE_REDACTED]", text)
-    return text
 
 class BankingRAGAssistant:
     def __init__(self):
@@ -71,6 +65,10 @@ class BankingRAGAssistant:
             "retrieval_mode": self.retriever.retrieval_mode,
             "degraded": degraded,
             "sources": [c.chunk_id for c, _ in hits],
+            "passages": [
+                {"id": c.chunk_id, "title": c.title, "text": c.text}
+                for c, _ in hits
+            ],
             "answer": answer,
         }
 
