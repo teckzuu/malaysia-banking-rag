@@ -7,6 +7,7 @@ from rank_bm25 import BM25Okapi
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from ingest import DocumentChunk
+from offline_policy import expand_query
 
 class HybridRetriever:
     def __init__(self, chunks: list[DocumentChunk], cache_path: str = "embeddings_cache.npy"):
@@ -75,6 +76,7 @@ class HybridRetriever:
             return [], False
 
         # 第 1 路：BM25 关键词排名
+        query = expand_query(query)
         bm25_scores = self.bm25.get_scores(self._tokenize(query))
         bm25_ranked = sorted(allowed_indices, key=lambda idx: bm25_scores[idx], reverse=True)
 

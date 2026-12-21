@@ -5,6 +5,18 @@ from ingest import RAW_DOCUMENTS, DocumentChunk, sanitize_before_indexing
 from privacy import anonymize_query
 
 
+def expand_query(query):
+    """Bridge Chinese security terms to the English policy vocabulary."""
+    text = query.translate(str.maketrans("凍結帳戶鎖暫轉號匯對網銀閉復", "冻结账户锁暂转号汇对网银闭复"))
+    if re.search(r"解冻|解锁|被(?:银行)?(?:冻结|锁定)|恢复|解除", text):
+        return query
+    if re.search(r"账户|账号|户口|网银", text) and re.search(r"冻结|锁定|锁住|停用", text):
+        return query + " emergency freeze kill switch"
+    if re.search(r"暂停|停止|阻止|禁止|关闭", text) and re.search(r"转出|汇出|出账|对外转账", text):
+        return query + " suspend outgoing digital transactions"
+    return query
+
+
 class LocalPreview:
     retrieval_mode = "Offline keyword preview"
 
@@ -22,10 +34,11 @@ class LocalPreview:
 
     async def ask(self, raw_query, user_role):
         safe = anonymize_query(raw_query)
-        terms = set(re.findall(r"[a-z]{3,}|[\u4e00-\u9fff]", safe.lower()))
-        terms -= {"what", "how", "for", "the", "and", "can", "are", "you", "如何", "的", "我"}
-        if "冻结" in safe:
-            terms.update(["freeze", "kill switch"])
+        query = expand_query(safe).lower()
+        terms = set(re.findall(r"[a-z]{3,}", query))
+        # Overlapping pairs avoid rewarding isolated Chinese function characters.
+        terms.update(re.findall(r"(?=([\u4e00-\u9fff]{2}))", query))
+        terms -= {"what", "how", "for", "the", "and", "can", "are", "you", "如何", "我的", "怎么", "怎样"}
         ranked = []
         for chunk in self.chunks:
             if chunk.access_level != "public" and user_role != "vip_staff":

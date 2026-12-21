@@ -2,11 +2,23 @@ Malaysia Banking Multilingual RAG Assistant
 
 ## Run the local portfolio demo
 
-On Windows, double-click **Start demo.cmd** with uv and Python 3.14 installed. The first launch downloads packages. The local server opens http://127.0.0.1:8000. Read both generated credentials in the terminal. Stop with Ctrl+C. Each launch rotates the two demo passwords and signing secret while retaining demo.sqlite3. Keep the terminal private.
+On Windows, double-click **Start demo.cmd** with uv and Python 3.14 installed. The first launch downloads packages. The launcher tries port 8000 and switches to a free local port if needed. It opens the URL printed after startup. To prefer another port, run `$env:DEMO_PORT = "18419"` in PowerShell, then run `& '.\Start demo.cmd'` in that terminal. Set `DEMO_PORT` to `0` for automatic selection on every run. Read both generated credentials in the terminal. Stop with Ctrl+C. Each launch rotates the two demo passwords and signing secret while retaining demo.sqlite3. Keep the terminal private.
 
 Sign in as demo-vip_staff and index a sample Markdown or text file. The file selector accepts up to 60 KB. Search Staff uploads to see local matches. Sign out and sign in again to inspect saved answers. The demo-customer account cannot use the staff library. Guest searches are not saved. Delete history removes saved questions and answers for this account.
 
 The local policy preview uses keywords over sections of the six sample documents. The Evaluation tab displays historical metrics from eval_report.json. The original hybrid provider mode needs its full environment and may use external services. Staff uploads use a separate local keyword search in both modes. Staff can read all uploaded passages. Use synthetic text only. Masking covers selected ID and phone formats. The last 30 results per account are stored in plain text, scoped to username and role. They are not passed to the model as conversation memory.
+
+## Retrieval and evaluation checks
+
+The offline preview matches overlapping Chinese character pairs. Both the preview and hybrid retriever expand selected Chinese account-lock and outgoing-payment suspension terms into English search terms. The original filtered question is preserved for generation. This is a small vocabulary bridge, with no policy for unlocking a frozen account.
+
+Run **python -m unittest -v test_interview** for listener, retrieval and retry regression checks. Use the full project environment for all cases. The lightweight preview skips checks that require missing provider or retrieval dependencies.
+
+With the full environment and provider credentials, **python eval_rag.py** runs the live benchmark and replaces the saved evaluation report on completion. Generation and judging retry transient rate limits up to three times with exponential delays of 2, 4 and 8 seconds. Longer server hints are honored up to 60 seconds. Quota exhaustion and longer delays stop the run. Live calls can incur charges.
+
+## Selecting local storage
+
+The Windows launcher always uses its own demo.sqlite3. For PostgreSQL, use the manual account workflow below with a dedicated local database and set **POLICY_DB** in the server process before provisioning accounts. Restart with the same database to recover stored records. Switch back by stopping the server and using **Start demo.cmd**. No data moves between the two stores. The machine-specific PostgreSQL runtime, credentials and data directory stay outside this repository.
 
 ## Account and deployment guide
 

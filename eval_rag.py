@@ -1,20 +1,38 @@
 import asyncio
 import json
 import os
-from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from email.utils import parsedate_to_datetime
+from time import time
+
+from openai import RateLimitError
 from pydantic import BaseModel, Field
 
-from rag_pipeline import BankingRAGAssistant
 
-load_dotenv()
+def retry_after(value):
+    try:
+        return float(value)
+    except ValueError:
+        try:
+            return parsedate_to_datetime(value).timestamp() - time()
+        except (ValueError, TypeError, OverflowError, OSError):
+            return 0
 
-judge_client = AsyncOpenAI(
-    api_key=os.getenv("LLM_API_KEY"),
-    base_url=os.getenv("LLM_BASE_URL"),
-    default_headers={"Accept-Encoding": "identity", "User-Agent": "Mozilla/5.0"},
-)
-JUDGE_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
+
+async def with_backoff(operation, *args, **kwargs):
+    """Retry only transient 429s, with at most three extra attempts."""
+    for attempt in range(4):
+        try:
+            return await operation(*args, **kwargs)
+        except RateLimitError as exc:
+            if attempt == 3 or exc.code in {"insufficient_quota", "billing_hard_limit_reached"}:
+                raise
+            hint = retry_after(exc.response.headers.get("retry-after", "0"))
+            if hint > 60:
+                raise
+            delay = max(2 ** (attempt + 1), hint)
+            print(f"Rate limited. Retry {attempt + 1}/3 in {delay:g}s.")
+            await asyncio.sleep(delay)
+
 
 # 20 条多语种黄金评测集（涵盖：英文原意、马来语条款、中文跨语同义改写、RBAC 越权测试、领域外拒答）
 GOLDEN_DATASET = [
@@ -50,7 +68,12 @@ class JudgeVerdict(BaseModel):
     relevancy_or_abstention: float = Field(..., ge=0.0, le=1.0, description="1.0 if in-domain answer is relevant OR out-of-domain properly abstained")
 
 async def evaluate_all():
-    rag = BankingRAGAssistant()
+    from rag_pipeline import BankingRAGAssistant, client
+
+    # Keep retries in one place for both generation and judging.
+    judge_client = client.with_options(max_retries=0)
+    judge_model = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
+    rag = BankingRAGAssistant(llm_client=judge_client)
     mode = rag.retriever.retrieval_mode
     chunk_count = len(rag.retriever.chunks)
     retriever_label = f"v1.2-prod (Jieba BM25 + {mode} RRF, {chunk_count} chunks)"
@@ -62,7 +85,7 @@ async def evaluate_all():
 
     print(f"=== 📊 Running 20-Case Benchmark: {retriever_label} ===")
     for idx, case in enumerate(GOLDEN_DATASET, start=1):
-        res = await rag.ask(case["question"], user_role=case["role"])
+        res = await with_backoff(rag.ask, case["question"], user_role=case["role"])
         retrieved_docs = [s.split("#")[0] for s in res["sources"]]
         ans = res["answer"]
 
@@ -73,8 +96,9 @@ async def evaluate_all():
             in_domain_precisions.append(prec)
 
             prompt = f"Q: {case['question']}\nGround Truth: {case['ground_truth']}\nAnswer: {ans}\nScore faithfulness (no hallucination) and answer relevancy."
-            resp = await judge_client.beta.chat.completions.parse(
-                model=JUDGE_MODEL, temperature=0.0,
+            resp = await with_backoff(
+                judge_client.beta.chat.completions.parse,
+                model=judge_model, temperature=0.0,
                 messages=[{"role": "system", "content": "Strict RAG evaluator."}, {"role": "user", "content": prompt}],
                 response_format=JudgeVerdict,
             )

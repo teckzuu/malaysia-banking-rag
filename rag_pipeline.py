@@ -31,7 +31,8 @@ RAG_SYSTEM_PROMPT = """
 """
 
 class BankingRAGAssistant:
-    def __init__(self):
+    def __init__(self, *, llm_client=None):
+        self.llm_client = llm_client if llm_client is not None else client
         chunks = chunk_documents(RAW_DOCUMENTS)
         self.retriever = HybridRetriever(chunks)
 
@@ -50,7 +51,7 @@ class BankingRAGAssistant:
         context_str = "\n".join(context_blocks) if context_blocks else "无可用参考资料"
 
         user_message = f"<retrieved_context>\n{context_str}\n</retrieved_context>\n\n用户问题：{safe_query}"
-        resp = await client.chat.completions.create(
+        resp = await self.llm_client.chat.completions.create(
             model=MODEL_NAME,
             temperature=0.0,
             messages=[
