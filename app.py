@@ -59,6 +59,22 @@ def list_documents(authorization: str = Header("")):
     return library.documents()
 
 
+@app.get("/api/catalog")
+def catalog(authorization: str = Header("")):
+    role=identity.user(authorization)[1] if authorization else "public"
+    from offline_policy import LocalPreview
+    return [{"id":c.chunk_id,"title":c.title,"text":c.text} for c in LocalPreview().chunks
+            if c.access_level=="public" or role=="vip_staff"]
+
+@app.get("/api/documents/{doc_id}")
+def preview(doc_id:int,authorization:str=Header("")):
+    staff(authorization)
+    with identity.db() as run:
+        library.library(run)
+        row=run("SELECT title,body FROM documents WHERE id=?", (doc_id,)).fetchone()
+        if not row:raise HTTPException(404,"Unknown document")
+        return dict(row)
+
 @app.get("/api/history")
 def history(authorization: str = Header("")):
     return library.history(*identity.user(authorization))
@@ -121,3 +137,7 @@ def evaluation():
 @app.get("/")
 def home_ui():
     return FileResponse(ROOT / "policy.html")
+
+@app.get('/api/development')
+def development():
+    return json.loads((ROOT/'development.json').read_text(encoding='utf8'))

@@ -1,0 +1,83 @@
+{
+  "legacy": {
+    "total": 32,
+    "answerable": 19,
+    "top1": 14,
+    "hit4": 15,
+    "unanswerable": 13,
+    "abstentions": 3,
+    "public": 30,
+    "restricted_hits": 0,
+    "median_ms": 0.07,
+    "misses": [
+      5,
+      6,
+      9,
+      10,
+      11,
+      13,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20,
+      30,
+      31,
+      32
+    ]
+  },
+  "keyword": {
+    "total": 32,
+    "answerable": 19,
+    "top1": 14,
+    "hit4": 14,
+    "unanswerable": 13,
+    "abstentions": 9,
+    "public": 30,
+    "restricted_hits": 0,
+    "median_ms": 0.23,
+    "misses": [
+      5,
+      6,
+      9,
+      10,
+      11,
+      16,
+      18,
+      19,
+      32
+    ]
+  },
+  "BM25 + character TF-IDF / RRF": {
+    "total": 32,
+    "answerable": 19,
+    "top1": 14,
+    "hit4": 16,
+    "unanswerable": 13,
+    "abstentions": 0,
+    "public": 30,
+    "restricted_hits": 0,
+    "median_ms": 1.6,
+    "misses": [
+      5,
+      6,
+      9,
+      10,
+      11,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      28,
+      29,
+      30,
+      31,
+      32
+    ]
+  }
+}

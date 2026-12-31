@@ -4,10 +4,11 @@
 <style>
 *{box-sizing:border-box}aside,section{min-width:0}select{display:block;width:100%;padding:10px;border-radius:6px}#notice{display:block}#file{font-size:12px}body{margin:0;background:#f5f6f2;color:#173d36;font:16px/1.55 system-ui}header,nav,main{max-width:1160px;margin:auto;padding:22px 4%}header{display:flex;align-items:center;justify-content:space-between;gap:12px}strong{font-size:21px;letter-spacing:-.6px}strong i{display:inline-block;background:#175743;color:#dbfa83;padding:3px 11px;border-radius:10px;margin-right:9px}small,label{font-size:13px;color:#526862}nav{padding-block:0;border-bottom:1px solid #d3dfd6}button,input,textarea{font:inherit;color:inherit;border:none;background:none}button{cursor:pointer;font-weight:600;font-size:14px;padding:11px 15px;border-radius:10px}nav button{border-radius:0;border-bottom:3px solid transparent}nav button[aria-selected=true]{border-color:#167555}main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(240px,1fr);gap:30px;margin-top:3vh}h1{font:normal clamp(32px,4vw,50px)/1.12 Georgia;margin:12px 0 22px;letter-spacing:-1px}h2{font-size:18px;margin:0 0 12px}p{margin:10px 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}form,aside,article{border:1px solid #d9e1da;background:white;border-radius:18px;padding:22px;margin:16px 0}form{box-shadow:0 8px 24px #173d3609}textarea{width:100%;resize:vertical;min-height:98px}form footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e6ebe6;padding-top:14px}form button{background:#14553f;color:white}button:disabled{opacity:.5}#ideas button{background:#e4ece4;margin:4px 6px 4px 0;font-weight:500}aside{align-self:start}summary{cursor:pointer;font-weight:600}details{padding:15px 0;border-top:1px solid #e3e9e3;overflow-wrap:anywhere}input{width:100%;border:1px solid #afbeb6;border-radius:8px;padding:9px;margin-top:8px}output{font-size:14px;color:#984d23}#metrics{grid-column:1/-1}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}#cards article{margin:0}#cards b{font-size:29px;display:block}#history button{display:block;text-align:left;overflow-wrap:anywhere;width:100%;padding-left:0}#answer{border-left:4px solid #13855f}#answer p{line-height:1.8}#mode{background:#e5eddd;padding:6px 12px;border-radius:20px}button:hover{filter:brightness(.91);text-decoration:underline}
 @media(max-width:720px){main{grid-template-columns:1fr;margin-top:0;gap:0}strong{font-size:17px}header small{font-size:11px}form,aside,article{padding:16px}}
+body{font-family:Segoe UI,Arial,sans-serif;background:#f2f6f8;color:#162f43}header{background:#10273c;color:white;padding:22px 4%;max-width:none}#mode{color:#075b50}main{display:grid;grid-template-columns:minmax(190px,1fr) minmax(325px,2fr) minmax(275px,1.35fr);max-width:1450px;gap:24px;width:95%;margin:24px auto}#browse,aside,form{background:white;border:1px solid #dae5ec;padding:20px;border-radius:15px;align-self:start}#catalog button{display:block;text-align:left;margin:10px 0;width:100%;padding:13px;font-weight:550;line-height:1.5;color:#18425a;background:#f1f6f9;border-left:3px solid #168576}h1{font-size:clamp(28px,3vw,44px);letter-spacing:-1.3px}dialog{max-width:min(670px,94vw);border:0;border-radius:16px;padding:26px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.7 Segoe UI}dialog::backdrop{background:#091c35b0}#browse:has(+dialog+section[hidden]){display:none}#docs button{overflow-wrap:anywhere;max-width:100%}@media(max-width:960px){main{grid-template-columns:1fr}#browse{order:3}header{gap:8px;flex-wrap:wrap}form footer{flex-wrap:wrap}}
 </style>
 <header><strong><i>◈</i> Policy Desk</strong><small id="mode">Malaysia · Demo</small></header>
 <nav><button aria-selected="true" id="ask">Assistant</button><button aria-selected="false" id="eval">Evaluation</button></nav>
-<main><section id="chat"><small>MY &nbsp; / &nbsp; BANKING KNOWLEDGE</small><h1>Which policy can we help you find?</h1>
+<main><div id="browse"><small>COLLECTIONS</small><h2>Policy library</h2><input id="find" aria-label="Filter policies" placeholder="Filter policies"><div id="catalog"></div></div><dialog id="reader"><button onclick="this.parentElement.close()">Close</button><pre></pre></dialog><section id="chat"><small>MY &nbsp; / &nbsp; BANKING KNOWLEDGE</small><h1>Knowledge operations</h1>
 <form><textarea aria-label="Policy question" maxlength="1000" required placeholder="Ask about loans, cards or transfers…"></textarea>
 <footer><small>EN &nbsp; BM &nbsp; 中文</small><button>Ask policy desk &nbsp; ↗</button></footer></form>
 <div id="ideas"><button>How do I qualify for a first home loan?</button><button>Bagaimana cara memohon pengecualian yuran kad?</button><button>如何冻结我的账户？</button></div>
@@ -24,11 +25,18 @@
 <input type="file" id="file" accept=".txt,.md" aria-label="Upload document"><button id="upload">Index document</button><div id="docs"></div></div>
 <output id="notice"></output></details>
 <details open><summary>Recent questions</summary><div id="history"></div><button id="clear">End session</button></details></aside>
-<section id="metrics" hidden><small>SAVED EVALUATION · NOT LIVE</small><h1>Retrieval quality</h1><p id="model"></p><div id="cards"></div><p>Historical results from eval_report.json. Small samples do not establish production reliability.</p></section></main>
+<section id="metrics" hidden><small>LOCAL DEVELOPMENT SET · 32 QUERIES</small><h2>Offline comparison</h2><div id="comparison"></div><p>Top document and abstention counts. No live model judge. The extra cases are developer authored.</p><small>SAVED EVALUATION · NOT LIVE</small><h1>Retrieval quality</h1><p id="model"></p><div id="cards"></div><p>Historical results from eval_report.json. Small samples do not establish production reliability.</p></section></main>
 <script>
 const $=s=>document.querySelector(s),q=$('textarea'),token={value:''},answer=$('#answer'),sources=$('#sources'),statusBox=$('output');
 const add=(el,tag,text)=>{const child=document.createElement(tag);child.textContent=text;el.append(child);return child};
 let generation=0;
+function previewText(text){$('#reader pre').textContent=text;$('#reader').showModal()}
+async function catalog(){
+ const rows=await api('catalog')
+ const show=()=>{const el=$('#catalog');el.replaceChildren();const docs=[...new Set(rows.map(x=>x.title))].filter(t=>t.toLowerCase().includes($('#find').value.toLowerCase()));for(const t of docs)add(el,'button',t).onclick=()=>previewText(rows.filter(r=>r.title===t).map(r=>r.id+' · '+r.text).join('\n\n'));if(!docs.length)el.textContent='No matching policies'}
+ $('#find').oninput=show;show()
+}
+catalog().catch(()=>$('#catalog').textContent='Library unavailable')
 function clearSession(){generation++;token.value='';q.value='';answer.replaceChildren();answer.hidden=true;sources.replaceChildren();$('#history').replaceChildren();statusBox.textContent=''}
 $('#clear').onclick=signout;
 const notice=$('#notice');
@@ -46,7 +54,7 @@ function signout(){
 function remember(d){const h=$('#history'),btn=add(h,'button',d.safe_query);btn.onclick=()=>show(d);h.prepend(btn);if(h.children.length>30)h.lastChild.remove()}
 async function docs(){
  const session=token.value,rows=await api('documents');if(session!==token.value)return;
- $('#docs').replaceChildren();rows.forEach(row=>add($('#docs'),'p',row.title))
+ $('#docs').replaceChildren();rows.forEach(row=>add($('#docs'),'button',row.title).onclick=async()=>{try{previewText((await api('documents/'+row.id)).body)}catch{notice.textContent='Sign in again'}})
 }
 $('#login').onclick=async()=>{
  try{
@@ -62,7 +70,7 @@ $('#erase').onclick=async()=>{if(!confirm('Delete all saved questions and answer
  try{await api('history',{method:'DELETE'});signout()}catch(e){notice.textContent=e.message}};
 $('#upload').onclick=async()=>{
  const f=$('#file').files[0];if(!f||f.size>60000||!/[.](txt|md)$/i.test(f.name)){notice.textContent='Select a small text or Markdown file.';return}
- try{await api('documents',{method:'POST',body:JSON.stringify({title:f.name,body:await f.text()})});$('#collection').value='staff';notice.textContent='Indexed for staff searches.';await docs()}catch(e){notice.textContent=e.message}
+ notice.textContent='Indexing locally…';try{await api('documents',{method:'POST',body:JSON.stringify({title:f.name,body:await f.text()})});$('#collection').value='staff';notice.textContent='Indexed for staff searches.';await docs()}catch(e){notice.textContent=e.message}
 };
 function show(d){
  if(d.retrieval_mode.startsWith('Staff library'))$('#collection').value='staff';
@@ -91,6 +99,8 @@ async function tab(metrics){
  $('#ask').setAttribute('aria-selected',!metrics);$('#eval').setAttribute('aria-selected',metrics);
  if(!metrics)return;
  try{
+ const bench=await api('development');$('#comparison').replaceChildren()
+ for(const [name,d] of Object.entries(bench))add($('#comparison'),'p',name+' · Top 1 '+d.top1+'/'+d.answerable+' · top 4 '+d.hit4+'/'+d.answerable+' · abstained '+d.abstentions+'/'+d.unanswerable+' · restricted hits '+d.restricted_hits+'/'+d.public)
  const r=await fetch('/api/evaluation');if(!r.ok)throw Error();
  const d=await r.json();$('#model').textContent=d.retriever;$('#cards').replaceChildren();
  for(const [k,v] of Object.entries(d)){if(k==='retriever')continue;const c=add($('#cards'),'article','');add(c,'small',k.replaceAll('_',' '));add(c,'b',String(v)+(typeof v==='number'&&k!=='total_cases'?'%':''))}

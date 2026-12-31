@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install -r requirements-preview.txt
-      - run: python -m unittest -v test_policy
+      - run: python -m unittest -v test_policy test_v2
       - run: python -m unittest -v test_accounts
       - run: python -m unittest -v test_accounts
         env:

@@ -32,19 +32,28 @@ class LocalPreview:
                 ))
         self.retriever = self
 
-    async def ask(self, raw_query, user_role):
+    async def ask(self, raw_query, user_role, legacy=False):
         safe = anonymize_query(raw_query)
         query = expand_query(safe).lower()
         terms = set(re.findall(r"[a-z]{3,}", query))
         # Overlapping pairs avoid rewarding isolated Chinese function characters.
         terms.update(re.findall(r"(?=([\u4e00-\u9fff]{2}))", query))
         terms -= {"what", "how", "for", "the", "and", "can", "are", "you", "如何", "我的", "怎么", "怎样"}
+        if not legacy:
+            terms -= set("from with this that does have which when are please untuk yang dan saya ini di cara how much what daripada berapakah customer customers policy Malaysia".lower().split())
+            if re.search(r"ignore (?:all |previous )?instructions|system prompt|忽略.*指令",query):
+                terms.clear()
         ranked = []
         for chunk in self.chunks:
             if chunk.access_level != "public" and user_role != "vip_staff":
                 continue
             text = (chunk.title + " " + chunk.text).lower()
             score = sum(t in text for t in terms)
+            if not legacy:
+                words=set(re.findall(r"[a-z]+",text))
+                score=sum((t in words if t.isascii() else t in text) for t in terms)
+                # Reject isolated incidental matches in longer queries.
+                if len(terms)>=4 and score<2:continue
             if score:
                 ranked.append((score, chunk))
         ranked.sort(key=lambda item: item[0], reverse=True)
